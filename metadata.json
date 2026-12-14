@@ -1,0 +1,6 @@
+{
+  "name": "Android Media Suite — Melody Player & Nature Moments",
+  "description": "Two complete Kotlin and XML Android Studio projects (Melody Player audio app and Nature Moments video app) with bundled MP3/MP4 media and downloadable ZIP archives.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

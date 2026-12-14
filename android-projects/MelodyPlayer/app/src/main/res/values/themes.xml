@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MelodyPlayer" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/dark_purple_primary</item>
+        <item name="colorOnPrimary">@color/pure_white</item>
+        <item name="colorSecondary">@color/purple_accent</item>
+        <item name="colorSurface">@color/pure_white</item>
+        <item name="android:colorBackground">@color/lavender_canvas</item>
+        <item name="android:statusBarColor">@color/lavender_canvas</item>
+        <item name="android:navigationBarColor">@color/lavender_canvas</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

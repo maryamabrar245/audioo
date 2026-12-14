@@ -1,0 +1,464 @@
+{
+  "melodyPlayer": {
+    "zipUrl": "/downloads/MelodyPlayer_AndroidStudio.zip",
+    "zipBytes": 1031335,
+    "files": [
+      {
+        "path": ".gitignore",
+        "size": 110,
+        "binary": false,
+        "content": "*.iml\n.gradle\n/local.properties\n/.idea/\n.DS_Store\n/build\n/captures\n.externalNativeBuild\n.cxx\nlocal.properties\n"
+      },
+      {
+        "path": "app/build.gradle.kts",
+        "size": 1333,
+        "binary": false,
+        "content": "plugins {\n    id(\"com.android.application\")\n    id(\"org.jetbrains.kotlin.android\")\n}\n\nandroid {\n    namespace = \"com.melodyplayer.app\"\n    compileSdk = 34\n\n    defaultConfig {\n        applicationId = \"com.melodyplayer.app\"\n        minSdk = 24\n        targetSdk = 34\n        versionCode = 1\n        versionName = \"1.0\"\n\n        testInstrumentationRunner = \"androidx.test.runner.AndroidJUnitRunner\"\n    }\n\n    buildTypes {\n        release {\n            isMinifyEnabled = false\n            proguardFiles(\n                getDefaultProguardFile(\"proguard-android-optimize.txt\"),\n                \"proguard-rules.pro\"\n            )\n        }\n    }\n\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n\n    kotlinOptions {\n        jvmTarget = \"17\"\n    }\n\n    buildFeatures {\n        viewBinding = true\n    }\n}\n\ndependencies {\n    implementation(\"androidx.core:core-ktx:1.13.1\")\n    implementation(\"androidx.appcompat:appcompat:1.7.0\")\n    implementation(\"com.google.android.material:material:1.12.0\")\n    implementation(\"androidx.constraintlayout:constraintlayout:2.1.4\")\n\n    testImplementation(\"junit:junit:4.13.2\")\n    androidTestImplementation(\"androidx.test.ext:junit:1.2.1\")\n    androidTestImplementation(\"androidx.test.espresso:espresso-core:3.6.1\")\n}\n"
+      },
+      {
+        "path": "app/proguard-rules.pro",
+        "size": 167,
+        "binary": false,
+        "content": "# Keep standard Android classes and MediaPlayer / VideoView callbacks\n-keepclassmembers class * extends android.app.Activity {\n    public void *(android.view.View);\n}\n"
+      },
+      {
+        "path": "app/src/main/AndroidManifest.xml",
+        "size": 990,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:tools=\"http://schemas.android.com/tools\">\n\n    <application\n        android:allowBackup=\"true\"\n        android:dataExtractionRules=\"@xml/data_extraction_rules\"\n        android:fullBackupContent=\"@xml/backup_rules\"\n        android:icon=\"@mipmap/ic_launcher\"\n        android:label=\"@string/app_name\"\n        android:roundIcon=\"@mipmap/ic_launcher_round\"\n        android:supportsRtl=\"true\"\n        android:theme=\"@style/Theme.MelodyPlayer\"\n        tools:targetApi=\"31\">\n\n        <activity\n            android:name=\".MainActivity\"\n            android:exported=\"true\"\n            android:screenOrientation=\"unspecified\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n\n    </application>\n\n</manifest>\n"
+      },
+      {
+        "path": "app/src/main/java/com/melodyplayer/app/MainActivity.kt",
+        "size": 6352,
+        "binary": false,
+        "content": "package com.melodyplayer.app\n\nimport android.media.AudioAttributes\nimport android.media.MediaPlayer\nimport android.os.Bundle\nimport android.os.Handler\nimport android.os.Looper\nimport android.widget.SeekBar\nimport androidx.appcompat.app.AppCompatActivity\nimport com.melodyplayer.app.databinding.ActivityMainBinding\nimport java.util.Locale\n\nclass MainActivity : AppCompatActivity() {\n\n    private lateinit var binding: ActivityMainBinding\n    private var mediaPlayer: MediaPlayer? = null\n    private val progressHandler = Handler(Looper.getMainLooper())\n\n    private var totalDurationMs: Int = 0\n    private var isUserSeeking: Boolean = false\n    private var isPaused: Boolean = false\n\n    private val updateSeekBarRunnable = object : Runnable {\n        override fun run() {\n            val player = mediaPlayer\n            if (player != null && player.isPlaying && !isUserSeeking) {\n                val currentPosition = player.currentPosition\n                binding.seekBarAudio.progress = currentPosition\n                binding.tvCurrentTime.text = formatDuration(currentPosition)\n                progressHandler.postDelayed(this, 200L)\n            }\n        }\n    }\n\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        binding = ActivityMainBinding.inflate(layoutInflater)\n        setContentView(binding.root)\n\n        initMediaPlayer()\n        setupControls()\n        updateButtonStates(isPlaying = false, isPausedState = false)\n    }\n\n    private fun initMediaPlayer() {\n        releaseMediaPlayer()\n        val player = MediaPlayer.create(this, R.raw.melody_ambient)\n        if (player != null) {\n            player.setAudioAttributes(\n                AudioAttributes.Builder()\n                    .setUsage(AudioAttributes.USAGE_MEDIA)\n                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)\n                    .build()\n            )\n            totalDurationMs = player.duration\n            binding.seekBarAudio.max = totalDurationMs\n            binding.tvTotalTime.text = formatDuration(totalDurationMs)\n\n            player.setOnCompletionListener {\n                progressHandler.removeCallbacks(updateSeekBarRunnable)\n                isPaused = false\n                binding.seekBarAudio.progress = 0\n                binding.tvCurrentTime.text = getString(R.string.time_zero)\n                binding.tvPlaybackStatus.text = getString(R.string.status_ready)\n                updateButtonStates(isPlaying = false, isPausedState = false)\n            }\n            mediaPlayer = player\n        }\n    }\n\n    private fun setupControls() {\n        binding.btnPlay.setOnClickListener {\n            playAudio()\n        }\n\n        binding.btnPause.setOnClickListener {\n            pauseAudio()\n        }\n\n        binding.btnStop.setOnClickListener {\n            stopAudio()\n        }\n\n        binding.seekBarAudio.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {\n            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {\n                if (fromUser) {\n                    binding.tvCurrentTime.text = formatDuration(progress)\n                }\n            }\n\n            override fun onStartTrackingTouch(seekBar: SeekBar?) {\n                isUserSeeking = true\n            }\n\n            override fun onStopTrackingTouch(seekBar: SeekBar?) {\n                isUserSeeking = false\n                val targetPosition = seekBar?.progress ?: 0\n                if (mediaPlayer == null) {\n                    initMediaPlayer()\n                }\n                mediaPlayer?.seekTo(targetPosition)\n                binding.tvCurrentTime.text = formatDuration(targetPosition)\n            }\n        })\n    }\n\n    private fun playAudio() {\n        if (mediaPlayer == null) {\n            initMediaPlayer()\n        }\n        val player = mediaPlayer ?: return\n        if (!player.isPlaying) {\n            player.start()\n            isPaused = false\n            binding.tvPlaybackStatus.text = getString(R.string.status_playing)\n            updateButtonStates(isPlaying = true, isPausedState = false)\n            progressHandler.removeCallbacks(updateSeekBarRunnable)\n            progressHandler.post(updateSeekBarRunnable)\n        }\n    }\n\n    private fun pauseAudio() {\n        val player = mediaPlayer ?: return\n        if (player.isPlaying) {\n            player.pause()\n            isPaused = true\n            progressHandler.removeCallbacks(updateSeekBarRunnable)\n            binding.tvPlaybackStatus.text = getString(R.string.status_paused)\n            updateButtonStates(isPlaying = false, isPausedState = true)\n        }\n    }\n\n    private fun stopAudio() {\n        progressHandler.removeCallbacks(updateSeekBarRunnable)\n        mediaPlayer?.let { player ->\n            if (player.isPlaying || isPaused) {\n                player.stop()\n            }\n        }\n        releaseMediaPlayer()\n        isPaused = false\n        binding.seekBarAudio.progress = 0\n        binding.tvCurrentTime.text = getString(R.string.time_zero)\n        binding.tvPlaybackStatus.text = getString(R.string.status_stopped)\n        updateButtonStates(isPlaying = false, isPausedState = false)\n    }\n\n    private fun updateButtonStates(isPlaying: Boolean, isPausedState: Boolean) {\n        binding.btnPlay.isEnabled = !isPlaying\n        binding.btnPlay.alpha = if (isPlaying) 0.65f else 1.0f\n\n        binding.btnPause.isEnabled = isPlaying\n        binding.btnPause.alpha = if (isPlaying) 1.0f else 0.45f\n\n        val canStop = isPlaying || isPausedState\n        binding.btnStop.isEnabled = canStop\n        binding.btnStop.alpha = if (canStop) 1.0f else 0.45f\n    }\n\n    private fun formatDuration(durationMs: Int): String {\n        val totalSeconds = (durationMs / 1000).coerceAtLeast(0)\n        val minutes = totalSeconds / 60\n        val seconds = totalSeconds % 60\n        return String.format(Locale.US, \"%02d:%02d\", minutes, seconds)\n    }\n\n    private fun releaseMediaPlayer() {\n        progressHandler.removeCallbacks(updateSeekBarRunnable)\n        mediaPlayer?.release()\n        mediaPlayer = null\n    }\n\n    override fun onStop() {\n        super.onStop()\n        if (mediaPlayer?.isPlaying == true) {\n            pauseAudio()\n        }\n    }\n\n    override fun onDestroy() {\n        super.onDestroy()\n        releaseMediaPlayer()\n    }\n}\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/bg_lavender_gradient.xml",
+        "size": 330,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <gradient\n        android:angle=\"135\"\n        android:startColor=\"#F8F5FF\"\n        android:centerColor=\"#F0E9FC\"\n        android:endColor=\"#E4D9F8\"\n        android:type=\"linear\" />\n</shape>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/bg_play_button.xml",
+        "size": 440,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ripple xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:color=\"#55FFFFFF\">\n    <item>\n        <shape android:shape=\"oval\">\n            <gradient\n                android:angle=\"135\"\n                android:startColor=\"@color/purple_accent\"\n                android:endColor=\"@color/dark_purple_deep\"\n                android:type=\"linear\" />\n        </shape>\n    </item>\n</ripple>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/bg_secondary_control.xml",
+        "size": 409,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ripple xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:color=\"@color/lavender_tint\">\n    <item>\n        <shape android:shape=\"oval\">\n            <solid android:color=\"@color/lavender_surface\" />\n            <stroke\n                android:width=\"1dp\"\n                android:color=\"@color/purple_border\" />\n        </shape>\n    </item>\n</ripple>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+        "size": 262,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <gradient\n        android:angle=\"135\"\n        android:startColor=\"#6D28D9\"\n        android:endColor=\"#240A47\" />\n</shape>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+        "size": 420,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\"\n    android:height=\"108dp\"\n    android:viewportWidth=\"108\"\n    android:viewportHeight=\"108\">\n    <path\n        android:fillColor=\"#F4F0FA\"\n        android:pathData=\"M58,28v33.5c-2.2,-1.3 -4.8,-2 -7.5,-2 -7.5,0 -13.5,6 -13.5,13.5S43,86.5 50.5,86.5 64,80.5 64,73V42h14V28H58z\" />\n</vector>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_music_note.xml",
+        "size": 420,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"20dp\"\n    android:height=\"20dp\"\n    android:viewportWidth=\"24\"\n    android:viewportHeight=\"24\">\n    <path\n        android:fillColor=\"@color/purple_accent\"\n        android:pathData=\"M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z\" />\n</vector>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_pause.xml",
+        "size": 359,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"24dp\"\n    android:height=\"24dp\"\n    android:viewportWidth=\"24\"\n    android:viewportHeight=\"24\">\n    <path\n        android:fillColor=\"@color/dark_purple_primary\"\n        android:pathData=\"M6,19h4V5H6v14zm8,-14v14h4V5h-4z\" />\n</vector>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_play.xml",
+        "size": 332,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"28dp\"\n    android:height=\"28dp\"\n    android:viewportWidth=\"24\"\n    android:viewportHeight=\"24\">\n    <path\n        android:fillColor=\"#FFFFFF\"\n        android:pathData=\"M8,5.14v14l11,-7 -11,-7z\" />\n</vector>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_stop.xml",
+        "size": 340,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"24dp\"\n    android:height=\"24dp\"\n    android:viewportWidth=\"24\"\n    android:viewportHeight=\"24\">\n    <path\n        android:fillColor=\"@color/dark_purple_primary\"\n        android:pathData=\"M6,6h12v12H6z\" />\n</vector>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/seekbar_progress.xml",
+        "size": 752,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<layer-list xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <item android:id=\"@android:id/background\">\n        <shape android:shape=\"rectangle\">\n            <corners android:radius=\"4dp\" />\n            <solid android:color=\"@color/lavender_track\" />\n        </shape>\n    </item>\n    <item android:id=\"@android:id/progress\">\n        <clip>\n            <shape android:shape=\"rectangle\">\n                <corners android:radius=\"4dp\" />\n                <gradient\n                    android:angle=\"0\"\n                    android:startColor=\"@color/purple_soft_accent\"\n                    android:endColor=\"@color/dark_purple_primary\" />\n            </shape>\n        </clip>\n    </item>\n</layer-list>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/seekbar_thumb.xml",
+        "size": 354,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"oval\">\n    <size\n        android:width=\"18dp\"\n        android:height=\"18dp\" />\n    <solid android:color=\"@color/dark_purple_primary\" />\n    <stroke\n        android:width=\"3dp\"\n        android:color=\"@color/pure_white\" />\n</shape>\n"
+      },
+      {
+        "path": "app/src/main/res/layout/activity_main.xml",
+        "size": 13033,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ScrollView xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:app=\"http://schemas.android.com/apk/res-auto\"\n    xmlns:tools=\"http://schemas.android.com/tools\"\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"@drawable/bg_lavender_gradient\"\n    android:fillViewport=\"true\"\n    tools:context=\".MainActivity\">\n\n    <androidx.constraintlayout.widget.ConstraintLayout\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:paddingHorizontal=\"24dp\"\n        android:paddingTop=\"28dp\"\n        android:paddingBottom=\"32dp\">\n\n        <!-- Header Bar -->\n        <LinearLayout\n            android:id=\"@+id/headerContainer\"\n            android:layout_width=\"0dp\"\n            android:layout_height=\"wrap_content\"\n            android:gravity=\"center_vertical\"\n            android:orientation=\"horizontal\"\n            app:layout_constraintEnd_toEndOf=\"parent\"\n            app:layout_constraintStart_toStartOf=\"parent\"\n            app:layout_constraintTop_toTopOf=\"parent\">\n\n            <ImageView\n                android:layout_width=\"22dp\"\n                android:layout_height=\"22dp\"\n                android:contentDescription=\"@null\"\n                android:src=\"@drawable/ic_music_note\" />\n\n            <TextView\n                android:id=\"@+id/tvAppHeader\"\n                android:layout_width=\"0dp\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginStart=\"8dp\"\n                android:layout_weight=\"1\"\n                android:fontFamily=\"sans-serif-medium\"\n                android:letterSpacing=\"0.08\"\n                android:text=\"@string/now_playing_label\"\n                android:textColor=\"@color/purple_muted_text\"\n                android:textSize=\"12sp\" />\n\n            <TextView\n                android:id=\"@+id/tvPlaybackStatus\"\n                android:layout_width=\"wrap_content\"\n                android:layout_height=\"wrap_content\"\n                android:fontFamily=\"sans-serif-medium\"\n                android:text=\"@string/status_ready\"\n                android:textColor=\"@color/dark_purple_primary\"\n                android:textSize=\"12sp\" />\n        </LinearLayout>\n\n        <!-- Main Player White Card -->\n        <com.google.android.material.card.MaterialCardView\n            android:id=\"@+id/playerCard\"\n            android:layout_width=\"0dp\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"24dp\"\n            app:cardBackgroundColor=\"@color/pure_white\"\n            app:cardCornerRadius=\"28dp\"\n            app:cardElevation=\"6dp\"\n            app:layout_constraintBottom_toBottomOf=\"parent\"\n            app:layout_constraintEnd_toEndOf=\"parent\"\n            app:layout_constraintStart_toStartOf=\"parent\"\n            app:layout_constraintTop_toBottomOf=\"@id/headerContainer\"\n            app:layout_constraintVertical_bias=\"0.35\"\n            app:layout_constraintWidth_max=\"460dp\"\n            app:strokeColor=\"@color/purple_border\"\n            app:strokeWidth=\"1dp\">\n\n            <LinearLayout\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:gravity=\"center_horizontal\"\n                android:orientation=\"vertical\"\n                android:padding=\"24dp\">\n\n                <!-- Album Artwork Frame -->\n                <com.google.android.material.card.MaterialCardView\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    app:cardCornerRadius=\"20dp\"\n                    app:cardElevation=\"4dp\"\n                    app:strokeWidth=\"0dp\">\n\n                    <androidx.constraintlayout.widget.ConstraintLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\">\n\n                        <ImageView\n                            android:id=\"@+id/ivAlbumCover\"\n                            android:layout_width=\"0dp\"\n                            android:layout_height=\"0dp\"\n                            android:contentDescription=\"@string/cd_album_cover\"\n                            android:scaleType=\"centerCrop\"\n                            android:src=\"@drawable/album_cover\"\n                            app:layout_constraintDimensionRatio=\"1:1\"\n                            app:layout_constraintEnd_toEndOf=\"parent\"\n                            app:layout_constraintStart_toStartOf=\"parent\"\n                            app:layout_constraintTop_toTopOf=\"parent\" />\n\n                    </androidx.constraintlayout.widget.ConstraintLayout>\n                </com.google.android.material.card.MaterialCardView>\n\n                <!-- Track Metadata -->\n                <TextView\n                    android:id=\"@+id/tvTrackTitle\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"24dp\"\n                    android:ellipsize=\"end\"\n                    android:fontFamily=\"sans-serif-medium\"\n                    android:gravity=\"center\"\n                    android:maxLines=\"1\"\n                    android:text=\"@string/track_title\"\n                    android:textColor=\"@color/dark_purple_deep\"\n                    android:textSize=\"22sp\"\n                    android:textStyle=\"bold\" />\n\n                <TextView\n                    android:id=\"@+id/tvTrackArtist\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"4dp\"\n                    android:ellipsize=\"end\"\n                    android:gravity=\"center\"\n                    android:maxLines=\"1\"\n                    android:text=\"@string/track_artist\"\n                    android:textColor=\"@color/purple_accent\"\n                    android:textSize=\"14sp\" />\n\n                <TextView\n                    android:id=\"@+id/tvTrackAlbum\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"4dp\"\n                    android:ellipsize=\"end\"\n                    android:gravity=\"center\"\n                    android:maxLines=\"1\"\n                    android:text=\"@string/track_album\"\n                    android:textColor=\"@color/purple_muted_text\"\n                    android:textSize=\"12sp\" />\n\n                <!-- SeekBar & Timestamps -->\n                <SeekBar\n                    android:id=\"@+id/seekBarAudio\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"24dp\"\n                    android:max=\"100\"\n                    android:paddingStart=\"4dp\"\n                    android:paddingEnd=\"4dp\"\n                    android:progress=\"0\"\n                    android:progressDrawable=\"@drawable/seekbar_progress\"\n                    android:splitTrack=\"false\"\n                    android:thumb=\"@drawable/seekbar_thumb\" />\n\n                <LinearLayout\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"6dp\"\n                    android:orientation=\"horizontal\"\n                    android:paddingHorizontal=\"4dp\">\n\n                    <TextView\n                        android:id=\"@+id/tvCurrentTime\"\n                        android:layout_width=\"0dp\"\n                        android:layout_height=\"wrap_content\"\n                        android:layout_weight=\"1\"\n                        android:fontFamily=\"monospace\"\n                        android:text=\"@string/time_zero\"\n                        android:textColor=\"@color/dark_purple_primary\"\n                        android:textSize=\"12sp\" />\n\n                    <TextView\n                        android:id=\"@+id/tvTotalTime\"\n                        android:layout_width=\"wrap_content\"\n                        android:layout_height=\"wrap_content\"\n                        android:fontFamily=\"monospace\"\n                        android:text=\"@string/time_zero\"\n                        android:textColor=\"@color/purple_muted_text\"\n                        android:textSize=\"12sp\" />\n                </LinearLayout>\n\n                <!-- Transport Controls: Pause, Play, Stop -->\n                <LinearLayout\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"24dp\"\n                    android:gravity=\"center\"\n                    android:orientation=\"horizontal\">\n\n                    <!-- Pause Button -->\n                    <LinearLayout\n                        android:layout_width=\"wrap_content\"\n                        android:layout_height=\"wrap_content\"\n                        android:gravity=\"center\"\n                        android:orientation=\"vertical\">\n\n                        <ImageButton\n                            android:id=\"@+id/btnPause\"\n                            android:layout_width=\"56dp\"\n                            android:layout_height=\"56dp\"\n                            android:background=\"@drawable/bg_secondary_control\"\n                            android:contentDescription=\"@string/cd_pause\"\n                            android:padding=\"15dp\"\n                            android:scaleType=\"centerInside\"\n                            android:src=\"@drawable/ic_pause\" />\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:layout_marginTop=\"6dp\"\n                            android:text=\"@string/label_pause\"\n                            android:textColor=\"@color/purple_muted_text\"\n                            android:textSize=\"11sp\" />\n                    </LinearLayout>\n\n                    <!-- Play Button (Primary) -->\n                    <LinearLayout\n                        android:layout_width=\"wrap_content\"\n                        android:layout_height=\"wrap_content\"\n                        android:layout_marginHorizontal=\"24dp\"\n                        android:gravity=\"center\"\n                        android:orientation=\"vertical\">\n\n                        <ImageButton\n                            android:id=\"@+id/btnPlay\"\n                            android:layout_width=\"72dp\"\n                            android:layout_height=\"72dp\"\n                            android:background=\"@drawable/bg_play_button\"\n                            android:contentDescription=\"@string/cd_play\"\n                            android:elevation=\"6dp\"\n                            android:padding=\"20dp\"\n                            android:scaleType=\"centerInside\"\n                            android:src=\"@drawable/ic_play\" />\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:layout_marginTop=\"6dp\"\n                            android:fontFamily=\"sans-serif-medium\"\n                            android:text=\"@string/label_play\"\n                            android:textColor=\"@color/dark_purple_primary\"\n                            android:textSize=\"12sp\" />\n                    </LinearLayout>\n\n                    <!-- Stop Button -->\n                    <LinearLayout\n                        android:layout_width=\"wrap_content\"\n                        android:layout_height=\"wrap_content\"\n                        android:gravity=\"center\"\n                        android:orientation=\"vertical\">\n\n                        <ImageButton\n                            android:id=\"@+id/btnStop\"\n                            android:layout_width=\"56dp\"\n                            android:layout_height=\"56dp\"\n                            android:background=\"@drawable/bg_secondary_control\"\n                            android:contentDescription=\"@string/cd_stop\"\n                            android:padding=\"15dp\"\n                            android:scaleType=\"centerInside\"\n                            android:src=\"@drawable/ic_stop\" />\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:layout_marginTop=\"6dp\"\n                            android:text=\"@string/label_stop\"\n                            android:textColor=\"@color/purple_muted_text\"\n                            android:textSize=\"11sp\" />\n                    </LinearLayout>\n\n                </LinearLayout>\n\n            </LinearLayout>\n        </com.google.android.material.card.MaterialCardView>\n\n    </androidx.constraintlayout.widget.ConstraintLayout>\n</ScrollView>\n"
+      },
+      {
+        "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+        "size": 273,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <background android:drawable=\"@drawable/ic_launcher_background\" />\n    <foreground android:drawable=\"@drawable/ic_launcher_foreground\" />\n</adaptive-icon>\n"
+      },
+      {
+        "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+        "size": 273,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <background android:drawable=\"@drawable/ic_launcher_background\" />\n    <foreground android:drawable=\"@drawable/ic_launcher_foreground\" />\n</adaptive-icon>\n"
+      },
+      {
+        "path": "app/src/main/res/values/colors.xml",
+        "size": 670,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <!-- Soft Lavender, White & Dark Purple Palette -->\n    <color name=\"lavender_canvas\">#F4F0FA</color>\n    <color name=\"lavender_surface\">#EAE2F8</color>\n    <color name=\"lavender_tint\">#DDD1F4</color>\n    <color name=\"lavender_track\">#D8CEF0</color>\n    <color name=\"pure_white\">#FFFFFF</color>\n\n    <color name=\"dark_purple_primary\">#3B146E</color>\n    <color name=\"dark_purple_deep\">#240A47</color>\n    <color name=\"purple_accent\">#6D28D9</color>\n    <color name=\"purple_soft_accent\">#8B5CF6</color>\n    <color name=\"purple_muted_text\">#6E5A8A</color>\n    <color name=\"purple_border\">#E3D8F5</color>\n</resources>\n"
+      },
+      {
+        "path": "app/src/main/res/values/strings.xml",
+        "size": 976,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">Melody Player</string>\n    <string name=\"now_playing_label\">NOW PLAYING</string>\n    <string name=\"track_title\">Lavender Twilight</string>\n    <string name=\"track_artist\">Melody Studio Ensemble</string>\n    <string name=\"track_album\">Velvet Nocturnes \u00b7 Instrumental</string>\n    <string name=\"status_ready\">Ready to play</string>\n    <string name=\"status_playing\">Playing</string>\n    <string name=\"status_paused\">Paused</string>\n    <string name=\"status_stopped\">Stopped</string>\n    <string name=\"time_zero\">00:00</string>\n    <string name=\"cd_album_cover\">Lavender Twilight album cover artwork</string>\n    <string name=\"cd_play\">Play audio</string>\n    <string name=\"cd_pause\">Pause audio</string>\n    <string name=\"cd_stop\">Stop audio</string>\n    <string name=\"label_play\">Play</string>\n    <string name=\"label_pause\">Pause</string>\n    <string name=\"label_stop\">Stop</string>\n</resources>\n"
+      },
+      {
+        "path": "app/src/main/res/values/themes.xml",
+        "size": 699,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"Theme.MelodyPlayer\" parent=\"Theme.Material3.Light.NoActionBar\">\n        <item name=\"colorPrimary\">@color/dark_purple_primary</item>\n        <item name=\"colorOnPrimary\">@color/pure_white</item>\n        <item name=\"colorSecondary\">@color/purple_accent</item>\n        <item name=\"colorSurface\">@color/pure_white</item>\n        <item name=\"android:colorBackground\">@color/lavender_canvas</item>\n        <item name=\"android:statusBarColor\">@color/lavender_canvas</item>\n        <item name=\"android:navigationBarColor\">@color/lavender_canvas</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n    </style>\n</resources>\n"
+      },
+      {
+        "path": "app/src/main/res/xml/backup_rules.xml",
+        "size": 63,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<full-backup-content />\n"
+      },
+      {
+        "path": "app/src/main/res/xml/data_extraction_rules.xml",
+        "size": 133,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<data-extraction-rules>\n    <cloud-backup />\n    <device-transfer />\n</data-extraction-rules>\n"
+      },
+      {
+        "path": "build.gradle.kts",
+        "size": 142,
+        "binary": false,
+        "content": "plugins {\n    id(\"com.android.application\") version \"8.5.2\" apply false\n    id(\"org.jetbrains.kotlin.android\") version \"1.9.24\" apply false\n}\n"
+      },
+      {
+        "path": "gradle.properties",
+        "size": 136,
+        "binary": false,
+        "content": "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nkotlin.code.style=official\nandroid.nonTransitiveRClass=true\n"
+      },
+      {
+        "path": "gradle/wrapper/gradle-wrapper.properties",
+        "size": 250,
+        "binary": false,
+        "content": "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n"
+      },
+      {
+        "path": "settings.gradle.kts",
+        "size": 331,
+        "binary": false,
+        "content": "pluginManagement {\n    repositories {\n        google()\n        mavenCentral()\n        gradlePluginPortal()\n    }\n}\ndependencyResolutionManagement {\n    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n    repositories {\n        google()\n        mavenCentral()\n    }\n}\n\nrootProject.name = \"MelodyPlayer\"\ninclude(\":app\")\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/album_cover.jpg",
+        "size": 125868,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-hdpi/ic_launcher.png",
+        "size": 13103,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+        "size": 13103,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-mdpi/ic_launcher.png",
+        "size": 6325,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+        "size": 6325,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+        "size": 21762,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+        "size": 21762,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+        "size": 44192,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+        "size": 44192,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+        "size": 73664,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+        "size": 73664,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/raw/melody_ambient.mp3",
+        "size": 577517,
+        "binary": true,
+        "content": null
+      }
+    ]
+  },
+  "natureMoments": {
+    "zipUrl": "/downloads/NatureMoments_AndroidStudio.zip",
+    "zipBytes": 8689768,
+    "files": [
+      {
+        "path": ".gitignore",
+        "size": 110,
+        "binary": false,
+        "content": "*.iml\n.gradle\n/local.properties\n/.idea/\n.DS_Store\n/build\n/captures\n.externalNativeBuild\n.cxx\nlocal.properties\n"
+      },
+      {
+        "path": "app/build.gradle.kts",
+        "size": 1335,
+        "binary": false,
+        "content": "plugins {\n    id(\"com.android.application\")\n    id(\"org.jetbrains.kotlin.android\")\n}\n\nandroid {\n    namespace = \"com.naturemoments.app\"\n    compileSdk = 34\n\n    defaultConfig {\n        applicationId = \"com.naturemoments.app\"\n        minSdk = 24\n        targetSdk = 34\n        versionCode = 1\n        versionName = \"1.0\"\n\n        testInstrumentationRunner = \"androidx.test.runner.AndroidJUnitRunner\"\n    }\n\n    buildTypes {\n        release {\n            isMinifyEnabled = false\n            proguardFiles(\n                getDefaultProguardFile(\"proguard-android-optimize.txt\"),\n                \"proguard-rules.pro\"\n            )\n        }\n    }\n\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n\n    kotlinOptions {\n        jvmTarget = \"17\"\n    }\n\n    buildFeatures {\n        viewBinding = true\n    }\n}\n\ndependencies {\n    implementation(\"androidx.core:core-ktx:1.13.1\")\n    implementation(\"androidx.appcompat:appcompat:1.7.0\")\n    implementation(\"com.google.android.material:material:1.12.0\")\n    implementation(\"androidx.constraintlayout:constraintlayout:2.1.4\")\n\n    testImplementation(\"junit:junit:4.13.2\")\n    androidTestImplementation(\"androidx.test.ext:junit:1.2.1\")\n    androidTestImplementation(\"androidx.test.espresso:espresso-core:3.6.1\")\n}\n"
+      },
+      {
+        "path": "app/proguard-rules.pro",
+        "size": 167,
+        "binary": false,
+        "content": "# Keep standard Android classes and MediaPlayer / VideoView callbacks\n-keepclassmembers class * extends android.app.Activity {\n    public void *(android.view.View);\n}\n"
+      },
+      {
+        "path": "app/src/main/AndroidManifest.xml",
+        "size": 1026,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:tools=\"http://schemas.android.com/tools\">\n\n    <application\n        android:allowBackup=\"true\"\n        android:dataExtractionRules=\"@xml/data_extraction_rules\"\n        android:fullBackupContent=\"@xml/backup_rules\"\n        android:icon=\"@mipmap/ic_launcher\"\n        android:label=\"@string/app_name\"\n        android:roundIcon=\"@mipmap/ic_launcher_round\"\n        android:supportsRtl=\"true\"\n        android:theme=\"@style/Theme.NatureMoments\"\n        tools:targetApi=\"31\">\n\n        <activity\n            android:name=\".MainActivity\"\n            android:exported=\"true\"\n            android:configChanges=\"orientation|screenSize|screenLayout|keyboardHidden\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n\n    </application>\n\n</manifest>\n"
+      },
+      {
+        "path": "app/src/main/java/com/naturemoments/app/MainActivity.kt",
+        "size": 8071,
+        "binary": false,
+        "content": "package com.naturemoments.app\n\nimport android.net.Uri\nimport android.os.Bundle\nimport android.os.Handler\nimport android.os.Looper\nimport android.view.View\nimport android.widget.MediaController\nimport androidx.appcompat.app.AppCompatActivity\nimport com.naturemoments.app.databinding.ActivityMainBinding\nimport java.util.Locale\n\nclass MainActivity : AppCompatActivity() {\n\n    private lateinit var binding: ActivityMainBinding\n    private lateinit var mediaController: MediaController\n\n    private val timerHandler = Handler(Looper.getMainLooper())\n    private var savedPositionMs: Int = 0\n    private var shouldAutoResume: Boolean = true\n    private var isCompleted: Boolean = false\n    private var totalDurationMs: Int = 0\n\n    private val timeUpdateRunnable = object : Runnable {\n        override fun run() {\n            if (totalDurationMs > 0) {\n                val currentMs = binding.videoView.currentPosition\n                val formatted = \"${formatTime(currentMs)} / ${formatTime(totalDurationMs)}\"\n                binding.tvVideoTime.text = formatted\n            }\n            if (binding.videoView.isPlaying) {\n                binding.tvVideoStatus.text = getString(R.string.status_playing)\n                binding.btnPlayPause.text = getString(R.string.btn_play_pause_pause)\n            } else if (!isCompleted && totalDurationMs > 0 && binding.videoView.currentPosition > 0) {\n                binding.tvVideoStatus.text = getString(R.string.status_paused)\n                binding.btnPlayPause.text = getString(R.string.btn_play_pause_play)\n            }\n            timerHandler.postDelayed(this, 300L)\n        }\n    }\n\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        binding = ActivityMainBinding.inflate(layoutInflater)\n        setContentView(binding.root)\n\n        if (savedInstanceState != null) {\n            savedPositionMs = savedInstanceState.getInt(KEY_POSITION, 0)\n            shouldAutoResume = savedInstanceState.getBoolean(KEY_AUTO_RESUME, true)\n        }\n\n        setupVideoPlayer()\n        setupQuickControls()\n    }\n\n    private fun setupVideoPlayer() {\n        mediaController = MediaController(this)\n        mediaController.setAnchorView(binding.videoContainer)\n        binding.videoView.setMediaController(mediaController)\n\n        val videoUri = Uri.parse(\"android.resource://$packageName/${R.raw.nature_moments}\")\n        binding.videoView.setVideoURI(videoUri)\n\n        binding.videoView.setOnPreparedListener { mp ->\n            binding.progressBuffering.visibility = View.GONE\n            totalDurationMs = mp.duration.coerceAtLeast(binding.videoView.duration)\n            binding.tvVideoTime.text = \"${formatTime(savedPositionMs)} / ${formatTime(totalDurationMs)}\"\n\n            if (savedPositionMs > 0) {\n                binding.videoView.seekTo(savedPositionMs)\n            }\n\n            if (shouldAutoResume) {\n                isCompleted = false\n                binding.videoView.start()\n                binding.tvVideoStatus.text = getString(R.string.status_playing)\n                binding.btnPlayPause.text = getString(R.string.btn_play_pause_pause)\n            } else {\n                binding.tvVideoStatus.text = getString(R.string.status_ready)\n                binding.btnPlayPause.text = getString(R.string.btn_play_pause_play)\n            }\n\n            timerHandler.removeCallbacks(timeUpdateRunnable)\n            timerHandler.post(timeUpdateRunnable)\n        }\n\n        binding.videoView.setOnCompletionListener {\n            savedPositionMs = 0\n            shouldAutoResume = false\n            isCompleted = true\n            binding.tvVideoStatus.text = getString(R.string.status_completed)\n            binding.btnPlayPause.text = getString(R.string.btn_play_pause_play)\n            binding.tvVideoTime.text = \"${formatTime(totalDurationMs)} / ${formatTime(totalDurationMs)}\"\n        }\n\n        binding.videoView.setOnErrorListener { _, _, _ ->\n            binding.progressBuffering.visibility = View.GONE\n            binding.tvVideoStatus.text = getString(R.string.status_error)\n            true\n        }\n    }\n\n    private fun setupQuickControls() {\n        binding.btnPlayPause.setOnClickListener {\n            if (binding.videoView.isPlaying) {\n                binding.videoView.pause()\n                shouldAutoResume = false\n                savedPositionMs = binding.videoView.currentPosition\n                binding.tvVideoStatus.text = getString(R.string.status_paused)\n                binding.btnPlayPause.text = getString(R.string.btn_play_pause_play)\n            } else {\n                if (isCompleted) {\n                    binding.videoView.seekTo(0)\n                    isCompleted = false\n                }\n                binding.videoView.start()\n                shouldAutoResume = true\n                binding.tvVideoStatus.text = getString(R.string.status_playing)\n                binding.btnPlayPause.text = getString(R.string.btn_play_pause_pause)\n            }\n        }\n\n        binding.btnRewind.setOnClickListener {\n            isCompleted = false\n            val target = (binding.videoView.currentPosition - 5000).coerceAtLeast(0)\n            binding.videoView.seekTo(target)\n            savedPositionMs = target\n            binding.tvVideoTime.text = \"${formatTime(target)} / ${formatTime(totalDurationMs)}\"\n        }\n\n        binding.btnForward.setOnClickListener {\n            isCompleted = false\n            val maxDuration = totalDurationMs.coerceAtLeast(binding.videoView.duration)\n            val target = (binding.videoView.currentPosition + 5000).coerceAtMost(maxDuration)\n            binding.videoView.seekTo(target)\n            savedPositionMs = target\n            binding.tvVideoTime.text = \"${formatTime(target)} / ${formatTime(totalDurationMs)}\"\n        }\n\n        binding.btnRestart.setOnClickListener {\n            isCompleted = false\n            savedPositionMs = 0\n            shouldAutoResume = true\n            binding.videoView.seekTo(0)\n            binding.videoView.start()\n            binding.tvVideoStatus.text = getString(R.string.status_playing)\n            binding.btnPlayPause.text = getString(R.string.btn_play_pause_pause)\n        }\n    }\n\n    private fun formatTime(ms: Int): String {\n        val totalSeconds = (ms / 1000).coerceAtLeast(0)\n        val minutes = totalSeconds / 60\n        val seconds = totalSeconds % 60\n        return String.format(Locale.US, \"%02d:%02d\", minutes, seconds)\n    }\n\n    override fun onSaveInstanceState(outState: Bundle) {\n        super.onSaveInstanceState(outState)\n        val pos = if (binding.videoView.currentPosition > 0) binding.videoView.currentPosition else savedPositionMs\n        outState.putInt(KEY_POSITION, pos)\n        outState.putBoolean(KEY_AUTO_RESUME, binding.videoView.isPlaying || shouldAutoResume)\n    }\n\n    override fun onPause() {\n        super.onPause()\n        timerHandler.removeCallbacks(timeUpdateRunnable)\n        savedPositionMs = binding.videoView.currentPosition\n        shouldAutoResume = binding.videoView.isPlaying\n        if (binding.videoView.isPlaying) {\n            binding.videoView.pause()\n        }\n    }\n\n    override fun onResume() {\n        super.onResume()\n        if (totalDurationMs > 0) {\n            if (savedPositionMs > 0) {\n                binding.videoView.seekTo(savedPositionMs)\n            }\n            if (shouldAutoResume) {\n                binding.videoView.start()\n                binding.tvVideoStatus.text = getString(R.string.status_playing)\n                binding.btnPlayPause.text = getString(R.string.btn_play_pause_pause)\n            }\n            timerHandler.removeCallbacks(timeUpdateRunnable)\n            timerHandler.post(timeUpdateRunnable)\n        }\n    }\n\n    override fun onDestroy() {\n        super.onDestroy()\n        timerHandler.removeCallbacks(timeUpdateRunnable)\n        binding.videoView.stopPlayback()\n    }\n\n    companion object {\n        private const val KEY_POSITION = \"key_video_position_ms\"\n        private const val KEY_AUTO_RESUME = \"key_video_auto_resume\"\n    }\n}\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/bg_forest_gradient.xml",
+        "size": 330,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <gradient\n        android:angle=\"160\"\n        android:startColor=\"#0B1611\"\n        android:centerColor=\"#102018\"\n        android:endColor=\"#152B20\"\n        android:type=\"linear\" />\n</shape>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/bg_forest_outline_button.xml",
+        "size": 450,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ripple xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:color=\"#22F5F0E6\">\n    <item>\n        <shape android:shape=\"rectangle\">\n            <corners android:radius=\"14dp\" />\n            <solid android:color=\"@color/forest_green_card\" />\n            <stroke\n                android:width=\"1dp\"\n                android:color=\"@color/forest_border\" />\n        </shape>\n    </item>\n</ripple>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/bg_forest_pill_button.xml",
+        "size": 341,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ripple xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:color=\"#33F5F0E6\">\n    <item>\n        <shape android:shape=\"rectangle\">\n            <corners android:radius=\"14dp\" />\n            <solid android:color=\"@color/forest_green_primary\" />\n        </shape>\n    </item>\n</ripple>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+        "size": 262,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <gradient\n        android:angle=\"135\"\n        android:startColor=\"#2D6A4F\"\n        android:endColor=\"#0C1712\" />\n</shape>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+        "size": 477,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\"\n    android:height=\"108dp\"\n    android:viewportWidth=\"108\"\n    android:viewportHeight=\"108\">\n    <path\n        android:fillColor=\"#F5F0E6\"\n        android:pathData=\"M68,36C41,42 34.7,60.5 28.5,76l5.6,2 2.9,-6.9c1.4,0.5 2.9,0.9 4,0.9C74,72 83,21 83,21c-3,6 -24,6.75 -39,9.75S23,46.5 23,52.5s5.25,11.25 5.25,11.25C38,36 68,36 68,36z\" />\n</vector>\n"
+      },
+      {
+        "path": "app/src/main/res/drawable/ic_leaf.xml",
+        "size": 493,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"24dp\"\n    android:height=\"24dp\"\n    android:viewportWidth=\"24\"\n    android:viewportHeight=\"24\">\n    <path\n        android:fillColor=\"@color/forest_green_bright\"\n        android:pathData=\"M17,8C8,10 5.9,16.17 3.82,21.34l1.89,0.66 0.95,-2.3c0.48,0.17 0.98,0.3 1.34,0.3C19,20 22,3 22,3c-1,2 -8,2.25 -13,3.25S2,11.5 2,13.5s1.75,3.75 1.75,3.75C7,8 17,8 17,8z\" />\n</vector>\n"
+      },
+      {
+        "path": "app/src/main/res/layout-land/activity_main.xml",
+        "size": 9234,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<androidx.constraintlayout.widget.ConstraintLayout xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:app=\"http://schemas.android.com/apk/res-auto\"\n    xmlns:tools=\"http://schemas.android.com/tools\"\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"@drawable/bg_forest_gradient\"\n    android:padding=\"16dp\"\n    tools:context=\".MainActivity\">\n\n    <!-- Left: Responsive VideoView Card -->\n    <com.google.android.material.card.MaterialCardView\n        android:id=\"@+id/videoCard\"\n        android:layout_width=\"0dp\"\n        android:layout_height=\"0dp\"\n        android:layout_marginEnd=\"16dp\"\n        app:cardBackgroundColor=\"@color/video_black\"\n        app:cardCornerRadius=\"18dp\"\n        app:cardElevation=\"8dp\"\n        app:layout_constraintBottom_toBottomOf=\"parent\"\n        app:layout_constraintEnd_toStartOf=\"@id/detailsScroll\"\n        app:layout_constraintHorizontal_weight=\"1.35\"\n        app:layout_constraintStart_toStartOf=\"parent\"\n        app:layout_constraintTop_toTopOf=\"parent\"\n        app:strokeColor=\"@color/forest_border\"\n        app:strokeWidth=\"1dp\">\n\n        <FrameLayout\n            android:id=\"@+id/videoContainer\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"match_parent\"\n            android:background=\"@color/video_black\">\n\n            <VideoView\n                android:id=\"@+id/videoView\"\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"match_parent\"\n                android:layout_gravity=\"center\" />\n\n            <ProgressBar\n                android:id=\"@+id/progressBuffering\"\n                android:layout_width=\"42dp\"\n                android:layout_height=\"42dp\"\n                android:layout_gravity=\"center\"\n                android:indeterminateTint=\"@color/cream_primary\"\n                android:visibility=\"visible\" />\n        </FrameLayout>\n    </com.google.android.material.card.MaterialCardView>\n\n    <!-- Right: Title, Subtitle & Quick Controls -->\n    <ScrollView\n        android:id=\"@+id/detailsScroll\"\n        android:layout_width=\"0dp\"\n        android:layout_height=\"0dp\"\n        android:fillViewport=\"true\"\n        app:layout_constraintBottom_toBottomOf=\"parent\"\n        app:layout_constraintEnd_toEndOf=\"parent\"\n        app:layout_constraintHorizontal_weight=\"1\"\n        app:layout_constraintStart_toEndOf=\"@id/videoCard\"\n        app:layout_constraintTop_toTopOf=\"parent\">\n\n        <LinearLayout\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:orientation=\"vertical\"\n            android:paddingVertical=\"4dp\">\n\n            <LinearLayout\n                android:layout_width=\"wrap_content\"\n                android:layout_height=\"wrap_content\"\n                android:gravity=\"center_vertical\"\n                android:orientation=\"horizontal\">\n\n                <ImageView\n                    android:layout_width=\"20dp\"\n                    android:layout_height=\"20dp\"\n                    android:contentDescription=\"@null\"\n                    android:src=\"@drawable/ic_leaf\" />\n\n                <TextView\n                    android:id=\"@+id/tvAppTitle\"\n                    android:layout_width=\"wrap_content\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginStart=\"8dp\"\n                    android:fontFamily=\"serif\"\n                    android:text=\"@string/hero_title\"\n                    android:textColor=\"@color/cream_primary\"\n                    android:textSize=\"24sp\"\n                    android:textStyle=\"bold\" />\n            </LinearLayout>\n\n            <TextView\n                android:id=\"@+id/tvAppSubtitle\"\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"4dp\"\n                android:text=\"@string/hero_subtitle\"\n                android:textColor=\"@color/cream_secondary\"\n                android:textSize=\"13sp\" />\n\n            <TextView\n                android:id=\"@+id/tvVideoHeading\"\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"14dp\"\n                android:fontFamily=\"sans-serif-medium\"\n                android:text=\"@string/video_heading\"\n                android:textColor=\"@color/cream_primary\"\n                android:textSize=\"16sp\" />\n\n            <TextView\n                android:id=\"@+id/tvVideoMeta\"\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"2dp\"\n                android:text=\"@string/video_meta\"\n                android:textColor=\"@color/cream_muted\"\n                android:textSize=\"12sp\" />\n\n            <LinearLayout\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"10dp\"\n                android:gravity=\"center_vertical\"\n                android:orientation=\"horizontal\">\n\n                <TextView\n                    android:id=\"@+id/tvVideoStatus\"\n                    android:layout_width=\"0dp\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_weight=\"1\"\n                    android:fontFamily=\"sans-serif-medium\"\n                    android:text=\"@string/status_buffering\"\n                    android:textColor=\"@color/forest_green_bright\"\n                    android:textSize=\"12sp\" />\n\n                <TextView\n                    android:id=\"@+id/tvVideoTime\"\n                    android:layout_width=\"wrap_content\"\n                    android:layout_height=\"wrap_content\"\n                    android:fontFamily=\"monospace\"\n                    android:text=\"@string/time_zero\"\n                    android:textColor=\"@color/cream_primary\"\n                    android:textSize=\"12sp\" />\n            </LinearLayout>\n\n            <TextView\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"8dp\"\n                android:lineSpacingExtra=\"3dp\"\n                android:text=\"@string/chapter_notes\"\n                android:textColor=\"@color/cream_secondary\"\n                android:textSize=\"12sp\" />\n\n            <LinearLayout\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"14dp\"\n                android:orientation=\"horizontal\">\n\n                <androidx.appcompat.widget.AppCompatButton\n                    android:id=\"@+id/btnRewind\"\n                    android:layout_width=\"0dp\"\n                    android:layout_height=\"40dp\"\n                    android:layout_marginEnd=\"4dp\"\n                    android:layout_weight=\"1\"\n                    android:background=\"@drawable/bg_forest_outline_button\"\n                    android:text=\"@string/btn_rewind\"\n                    android:textAllCaps=\"false\"\n                    android:textColor=\"@color/cream_primary\"\n                    android:textSize=\"12sp\" />\n\n                <androidx.appcompat.widget.AppCompatButton\n                    android:id=\"@+id/btnPlayPause\"\n                    android:layout_width=\"0dp\"\n                    android:layout_height=\"40dp\"\n                    android:layout_marginHorizontal=\"4dp\"\n                    android:layout_weight=\"1.4\"\n                    android:background=\"@drawable/bg_forest_pill_button\"\n                    android:fontFamily=\"sans-serif-medium\"\n                    android:text=\"@string/btn_play_pause_pause\"\n                    android:textAllCaps=\"false\"\n                    android:textColor=\"@color/cream_primary\"\n                    android:textSize=\"13sp\" />\n\n                <androidx.appcompat.widget.AppCompatButton\n                    android:id=\"@+id/btnForward\"\n                    android:layout_width=\"0dp\"\n                    android:layout_height=\"40dp\"\n                    android:layout_marginHorizontal=\"4dp\"\n                    android:layout_weight=\"1\"\n                    android:background=\"@drawable/bg_forest_outline_button\"\n                    android:text=\"@string/btn_forward\"\n                    android:textAllCaps=\"false\"\n                    android:textColor=\"@color/cream_primary\"\n                    android:textSize=\"12sp\" />\n\n                <androidx.appcompat.widget.AppCompatButton\n                    android:id=\"@+id/btnRestart\"\n                    android:layout_width=\"0dp\"\n                    android:layout_height=\"40dp\"\n                    android:layout_marginStart=\"4dp\"\n                    android:layout_weight=\"1.1\"\n                    android:background=\"@drawable/bg_forest_outline_button\"\n                    android:text=\"@string/btn_restart\"\n                    android:textAllCaps=\"false\"\n                    android:textColor=\"@color/cream_secondary\"\n                    android:textSize=\"12sp\" />\n            </LinearLayout>\n\n        </LinearLayout>\n    </ScrollView>\n\n</androidx.constraintlayout.widget.ConstraintLayout>\n"
+      },
+      {
+        "path": "app/src/main/res/layout/activity_main.xml",
+        "size": 11692,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ScrollView xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:app=\"http://schemas.android.com/apk/res-auto\"\n    xmlns:tools=\"http://schemas.android.com/tools\"\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"@drawable/bg_forest_gradient\"\n    android:fillViewport=\"true\"\n    tools:context=\".MainActivity\">\n\n    <androidx.constraintlayout.widget.ConstraintLayout\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:paddingHorizontal=\"20dp\"\n        android:paddingTop=\"24dp\"\n        android:paddingBottom=\"28dp\">\n\n        <!-- Title & Subtitle Header -->\n        <LinearLayout\n            android:id=\"@+id/titleSection\"\n            android:layout_width=\"0dp\"\n            android:layout_height=\"wrap_content\"\n            android:orientation=\"vertical\"\n            app:layout_constraintEnd_toEndOf=\"parent\"\n            app:layout_constraintStart_toStartOf=\"parent\"\n            app:layout_constraintTop_toTopOf=\"parent\"\n            app:layout_constraintWidth_max=\"720dp\">\n\n            <LinearLayout\n                android:layout_width=\"wrap_content\"\n                android:layout_height=\"wrap_content\"\n                android:gravity=\"center_vertical\"\n                android:orientation=\"horizontal\">\n\n                <ImageView\n                    android:layout_width=\"22dp\"\n                    android:layout_height=\"22dp\"\n                    android:contentDescription=\"@null\"\n                    android:src=\"@drawable/ic_leaf\" />\n\n                <TextView\n                    android:id=\"@+id/tvAppTitle\"\n                    android:layout_width=\"wrap_content\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginStart=\"8dp\"\n                    android:fontFamily=\"serif\"\n                    android:text=\"@string/hero_title\"\n                    android:textColor=\"@color/cream_primary\"\n                    android:textSize=\"28sp\"\n                    android:textStyle=\"bold\" />\n            </LinearLayout>\n\n            <TextView\n                android:id=\"@+id/tvAppSubtitle\"\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"6dp\"\n                android:lineSpacingExtra=\"3dp\"\n                android:text=\"@string/hero_subtitle\"\n                android:textColor=\"@color/cream_secondary\"\n                android:textSize=\"14sp\" />\n        </LinearLayout>\n\n        <!-- Responsive 16:9 VideoView Card -->\n        <com.google.android.material.card.MaterialCardView\n            android:id=\"@+id/videoCard\"\n            android:layout_width=\"0dp\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"20dp\"\n            app:cardBackgroundColor=\"@color/video_black\"\n            app:cardCornerRadius=\"20dp\"\n            app:cardElevation=\"8dp\"\n            app:layout_constraintEnd_toEndOf=\"parent\"\n            app:layout_constraintStart_toStartOf=\"parent\"\n            app:layout_constraintTop_toBottomOf=\"@id/titleSection\"\n            app:layout_constraintWidth_max=\"720dp\"\n            app:strokeColor=\"@color/forest_border\"\n            app:strokeWidth=\"1dp\">\n\n            <androidx.constraintlayout.widget.ConstraintLayout\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\">\n\n                <FrameLayout\n                    android:id=\"@+id/videoContainer\"\n                    android:layout_width=\"0dp\"\n                    android:layout_height=\"0dp\"\n                    android:background=\"@color/video_black\"\n                    app:layout_constraintDimensionRatio=\"16:9\"\n                    app:layout_constraintEnd_toEndOf=\"parent\"\n                    app:layout_constraintStart_toStartOf=\"parent\"\n                    app:layout_constraintTop_toTopOf=\"parent\">\n\n                    <VideoView\n                        android:id=\"@+id/videoView\"\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"match_parent\"\n                        android:layout_gravity=\"center\" />\n\n                    <ProgressBar\n                        android:id=\"@+id/progressBuffering\"\n                        android:layout_width=\"42dp\"\n                        android:layout_height=\"42dp\"\n                        android:layout_gravity=\"center\"\n                        android:indeterminateTint=\"@color/cream_primary\"\n                        android:visibility=\"visible\" />\n                </FrameLayout>\n            </androidx.constraintlayout.widget.ConstraintLayout>\n        </com.google.android.material.card.MaterialCardView>\n\n        <!-- Playback Metadata & Controls Surface -->\n        <com.google.android.material.card.MaterialCardView\n            android:id=\"@+id/detailsCard\"\n            android:layout_width=\"0dp\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"16dp\"\n            app:cardBackgroundColor=\"@color/dark_forest_surface\"\n            app:cardCornerRadius=\"20dp\"\n            app:cardElevation=\"2dp\"\n            app:layout_constraintEnd_toEndOf=\"parent\"\n            app:layout_constraintStart_toStartOf=\"parent\"\n            app:layout_constraintTop_toBottomOf=\"@id/videoCard\"\n            app:layout_constraintWidth_max=\"720dp\"\n            app:strokeColor=\"@color/forest_border\"\n            app:strokeWidth=\"1dp\">\n\n            <LinearLayout\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:orientation=\"vertical\"\n                android:padding=\"20dp\">\n\n                <LinearLayout\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:gravity=\"center_vertical\"\n                    android:orientation=\"horizontal\">\n\n                    <LinearLayout\n                        android:layout_width=\"0dp\"\n                        android:layout_height=\"wrap_content\"\n                        android:layout_weight=\"1\"\n                        android:orientation=\"vertical\">\n\n                        <TextView\n                            android:id=\"@+id/tvVideoHeading\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:fontFamily=\"sans-serif-medium\"\n                            android:text=\"@string/video_heading\"\n                            android:textColor=\"@color/cream_primary\"\n                            android:textSize=\"18sp\" />\n\n                        <TextView\n                            android:id=\"@+id/tvVideoMeta\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:layout_marginTop=\"2dp\"\n                            android:text=\"@string/video_meta\"\n                            android:textColor=\"@color/cream_muted\"\n                            android:textSize=\"12sp\" />\n                    </LinearLayout>\n\n                    <TextView\n                        android:id=\"@+id/tvVideoTime\"\n                        android:layout_width=\"wrap_content\"\n                        android:layout_height=\"wrap_content\"\n                        android:fontFamily=\"monospace\"\n                        android:text=\"@string/time_zero\"\n                        android:textColor=\"@color/cream_primary\"\n                        android:textSize=\"13sp\" />\n                </LinearLayout>\n\n                <TextView\n                    android:id=\"@+id/tvVideoStatus\"\n                    android:layout_width=\"wrap_content\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"10dp\"\n                    android:fontFamily=\"sans-serif-medium\"\n                    android:text=\"@string/status_buffering\"\n                    android:textColor=\"@color/forest_green_bright\"\n                    android:textSize=\"12sp\" />\n\n                <TextView\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"10dp\"\n                    android:lineSpacingExtra=\"4dp\"\n                    android:text=\"@string/chapter_notes\"\n                    android:textColor=\"@color/cream_secondary\"\n                    android:textSize=\"13sp\" />\n\n                <!-- Responsive Quick Controls Row -->\n                <LinearLayout\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:layout_marginTop=\"18dp\"\n                    android:orientation=\"horizontal\">\n\n                    <androidx.appcompat.widget.AppCompatButton\n                        android:id=\"@+id/btnRewind\"\n                        android:layout_width=\"0dp\"\n                        android:layout_height=\"44dp\"\n                        android:layout_marginEnd=\"6dp\"\n                        android:layout_weight=\"1\"\n                        android:background=\"@drawable/bg_forest_outline_button\"\n                        android:text=\"@string/btn_rewind\"\n                        android:textAllCaps=\"false\"\n                        android:textColor=\"@color/cream_primary\"\n                        android:textSize=\"13sp\" />\n\n                    <androidx.appcompat.widget.AppCompatButton\n                        android:id=\"@+id/btnPlayPause\"\n                        android:layout_width=\"0dp\"\n                        android:layout_height=\"44dp\"\n                        android:layout_marginHorizontal=\"4dp\"\n                        android:layout_weight=\"1.5\"\n                        android:background=\"@drawable/bg_forest_pill_button\"\n                        android:fontFamily=\"sans-serif-medium\"\n                        android:text=\"@string/btn_play_pause_pause\"\n                        android:textAllCaps=\"false\"\n                        android:textColor=\"@color/cream_primary\"\n                        android:textSize=\"14sp\" />\n\n                    <androidx.appcompat.widget.AppCompatButton\n                        android:id=\"@+id/btnForward\"\n                        android:layout_width=\"0dp\"\n                        android:layout_height=\"44dp\"\n                        android:layout_marginHorizontal=\"4dp\"\n                        android:layout_weight=\"1\"\n                        android:background=\"@drawable/bg_forest_outline_button\"\n                        android:text=\"@string/btn_forward\"\n                        android:textAllCaps=\"false\"\n                        android:textColor=\"@color/cream_primary\"\n                        android:textSize=\"13sp\" />\n\n                    <androidx.appcompat.widget.AppCompatButton\n                        android:id=\"@+id/btnRestart\"\n                        android:layout_width=\"0dp\"\n                        android:layout_height=\"44dp\"\n                        android:layout_marginStart=\"6dp\"\n                        android:layout_weight=\"1.2\"\n                        android:background=\"@drawable/bg_forest_outline_button\"\n                        android:text=\"@string/btn_restart\"\n                        android:textAllCaps=\"false\"\n                        android:textColor=\"@color/cream_secondary\"\n                        android:textSize=\"13sp\" />\n                </LinearLayout>\n\n            </LinearLayout>\n        </com.google.android.material.card.MaterialCardView>\n\n    </androidx.constraintlayout.widget.ConstraintLayout>\n</ScrollView>\n"
+      },
+      {
+        "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+        "size": 273,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <background android:drawable=\"@drawable/ic_launcher_background\" />\n    <foreground android:drawable=\"@drawable/ic_launcher_foreground\" />\n</adaptive-icon>\n"
+      },
+      {
+        "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+        "size": 273,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <background android:drawable=\"@drawable/ic_launcher_background\" />\n    <foreground android:drawable=\"@drawable/ic_launcher_foreground\" />\n</adaptive-icon>\n"
+      },
+      {
+        "path": "app/src/main/res/values/colors.xml",
+        "size": 613,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <!-- Forest Green, Cream & Dark Theme -->\n    <color name=\"dark_forest_bg\">#0C1712</color>\n    <color name=\"dark_forest_surface\">#14261D</color>\n    <color name=\"forest_green_card\">#1A3327</color>\n    <color name=\"forest_green_primary\">#2D6A4F</color>\n    <color name=\"forest_green_bright\">#40916C</color>\n    <color name=\"forest_border\">#254435</color>\n\n    <color name=\"cream_primary\">#F5F0E6</color>\n    <color name=\"cream_secondary\">#D5CCB9</color>\n    <color name=\"cream_muted\">#9EA89D</color>\n    <color name=\"video_black\">#050A07</color>\n</resources>\n"
+      },
+      {
+        "path": "app/src/main/res/values/strings.xml",
+        "size": 1292,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">Nature Moments</string>\n    <string name=\"hero_title\">Nature Moments</string>\n    <string name=\"hero_subtitle\">Cascading waterfalls, alpine rivers, and sunlit emerald forest streams</string>\n    <string name=\"video_heading\">Emerald Cascade &amp; Valley River</string>\n    <string name=\"video_meta\">1280\u00d7720 HD \u00b7 Stereo Stream Ambience</string>\n    <string name=\"chapter_notes\">Three seamless woodland scenes featuring a mossy forest waterfall, a mountain river valley, and a sunlit cedar stream. Tap the video surface to display native MediaController scrubbing controls.</string>\n    <string name=\"btn_play_pause_play\">Play</string>\n    <string name=\"btn_play_pause_pause\">Pause</string>\n    <string name=\"btn_restart\">Restart</string>\n    <string name=\"btn_rewind\">\u22125s</string>\n    <string name=\"btn_forward\">+5s</string>\n    <string name=\"status_buffering\">Preparing video\u2026</string>\n    <string name=\"status_ready\">Ready</string>\n    <string name=\"status_playing\">Playing</string>\n    <string name=\"status_paused\">Paused</string>\n    <string name=\"status_completed\">Completed</string>\n    <string name=\"status_error\">Unable to play video</string>\n    <string name=\"time_zero\">00:00</string>\n</resources>\n"
+      },
+      {
+        "path": "app/src/main/res/values/themes.xml",
+        "size": 716,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"Theme.NatureMoments\" parent=\"Theme.Material3.Dark.NoActionBar\">\n        <item name=\"colorPrimary\">@color/forest_green_bright</item>\n        <item name=\"colorOnPrimary\">@color/cream_primary</item>\n        <item name=\"colorSecondary\">@color/forest_green_primary</item>\n        <item name=\"colorSurface\">@color/dark_forest_surface</item>\n        <item name=\"android:colorBackground\">@color/dark_forest_bg</item>\n        <item name=\"android:statusBarColor\">@color/dark_forest_bg</item>\n        <item name=\"android:navigationBarColor\">@color/dark_forest_bg</item>\n        <item name=\"android:windowLightStatusBar\">false</item>\n    </style>\n</resources>\n"
+      },
+      {
+        "path": "app/src/main/res/xml/backup_rules.xml",
+        "size": 63,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<full-backup-content />\n"
+      },
+      {
+        "path": "app/src/main/res/xml/data_extraction_rules.xml",
+        "size": 133,
+        "binary": false,
+        "content": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<data-extraction-rules>\n    <cloud-backup />\n    <device-transfer />\n</data-extraction-rules>\n"
+      },
+      {
+        "path": "build.gradle.kts",
+        "size": 142,
+        "binary": false,
+        "content": "plugins {\n    id(\"com.android.application\") version \"8.5.2\" apply false\n    id(\"org.jetbrains.kotlin.android\") version \"1.9.24\" apply false\n}\n"
+      },
+      {
+        "path": "gradle.properties",
+        "size": 136,
+        "binary": false,
+        "content": "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nkotlin.code.style=official\nandroid.nonTransitiveRClass=true\n"
+      },
+      {
+        "path": "gradle/wrapper/gradle-wrapper.properties",
+        "size": 250,
+        "binary": false,
+        "content": "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n"
+      },
+      {
+        "path": "settings.gradle.kts",
+        "size": 332,
+        "binary": false,
+        "content": "pluginManagement {\n    repositories {\n        google()\n        mavenCentral()\n        gradlePluginPortal()\n    }\n}\ndependencyResolutionManagement {\n    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n    repositories {\n        google()\n        mavenCentral()\n    }\n}\n\nrootProject.name = \"NatureMoments\"\ninclude(\":app\")\n"
+      },
+      {
+        "path": "app/src/main/res/mipmap-hdpi/ic_launcher.png",
+        "size": 15070,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+        "size": 15070,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-mdpi/ic_launcher.png",
+        "size": 6724,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+        "size": 6724,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+        "size": 26330,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+        "size": 26330,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+        "size": 58448,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+        "size": 58448,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+        "size": 103002,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+        "size": 103002,
+        "binary": true,
+        "content": null
+      },
+      {
+        "path": "app/src/main/res/raw/nature_moments.mp4",
+        "size": 8480906,
+        "binary": true,
+        "content": null
+      }
+    ]
+  }
+}

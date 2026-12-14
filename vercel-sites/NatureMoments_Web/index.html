@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nature Moments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: linear-gradient(160deg, #0B1611 0%, #102018 50%, #152B20 100%);
+      color: #F5F0E6;
+    }
+    .shell {
+      width: 100%;
+      max-width: 720px;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: clamp(26px, 4vw, 34px);
+      font-weight: 700;
+      color: #F5F0E6;
+    }
+    .subtitle {
+      margin-top: 6px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #D5CCB9;
+    }
+    .video-card {
+      margin-top: 20px;
+      background: #050A07;
+      border: 1px solid #254435;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+    }
+    video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: block;
+      background: #050A07;
+    }
+    .details-card {
+      margin-top: 16px;
+      background: #14261D;
+      border: 1px solid #254435;
+      border-radius: 20px;
+      padding: 20px;
+    }
+    .details-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .details-top h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #F5F0E6;
+    }
+    .meta {
+      margin-top: 3px;
+      font-size: 12px;
+      color: #9EA89D;
+    }
+    .time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: #F5F0E6;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #40916C;
+    }
+    .notes {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #D5CCB9;
+    }
+    .controls {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    button {
+      height: 44px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-outline {
+      background: #1A3327;
+      border: 1px solid #254435;
+      color: #F5F0E6;
+    }
+    .btn-outline:hover { background: #234535; }
+    .btn-primary {
+      background: #2D6A4F;
+      border: none;
+      color: #F5F0E6;
+    }
+    .btn-primary:hover { background: #40916C; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="header-row">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="#40916C" aria-hidden="true">
+        <path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/>
+      </svg>
+      <h1>Nature Moments</h1>
+    </div>
+    <p class="subtitle">Cascading waterfalls, alpine rivers, and sunlit emerald forest streams</p>
+
+    <div class="video-card">
+      <video id="videoEl" src="media/nature_moments.mp4" controls playsinline preload="metadata"></video>
+    </div>
+
+    <section class="details-card">
+      <div class="details-top">
+        <div>
+          <h2>Emerald Cascade &amp; Valley River</h2>
+          <p class="meta">1280×720 HD · Stereo Stream Ambience</p>
+        </div>
+        <span id="timeLabel" class="time">00:00 / 00:17</span>
+      </div>
+
+      <p id="statusLabel" class="status">Ready</p>
+      <p class="notes">
+        Three seamless woodland scenes featuring a mossy forest waterfall, a mountain river valley,
+        and a sunlit cedar stream.
+      </p>
+
+      <div class="controls">
+        <button id="btnRew" class="btn-outline" type="button">−5s</button>
+        <button id="btnPlayPause" class="btn-primary" type="button">Play</button>
+        <button id="btnFwd" class="btn-outline" type="button">+5s</button>
+        <button id="btnRestart" class="btn-outline" type="button">Restart</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const video = document.getElementById('videoEl');
+    const timeLabel = document.getElementById('timeLabel');
+    const statusLabel = document.getElementById('statusLabel');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const btnRew = document.getElementById('btnRew');
+    const btnFwd = document.getElementById('btnFwd');
+    const btnRestart = document.getElementById('btnRestart');
+
+    let duration = 17;
+
+    function fmt(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '00:00';
+      const s = Math.floor(sec);
+      return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    function updateTime() {
+      timeLabel.textContent = fmt(video.currentTime) + ' / ' + fmt(duration);
+    }
+
+    video.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        duration = video.duration;
+        updateTime();
+      }
+    });
+
+    video.addEventListener('timeupdate', updateTime);
+    video.addEventListener('play', () => {
+      statusLabel.textContent = 'Playing';
+      btnPlayPause.textContent = 'Pause';
+    });
+    video.addEventListener('pause', () => {
+      if (!video.ended) {
+        statusLabel.textContent = video.currentTime > 0 ? 'Paused' : 'Ready';
+        btnPlayPause.textContent = 'Play';
+      }
+    });
+    video.addEventListener('ended', () => {
+      statusLabel.textContent = 'Completed';
+      btnPlayPause.textContent = 'Play';
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      if (video.paused || video.ended) {
+        if (video.ended) video.currentTime = 0;
+        video.play();
+      } else {
+        video.pause();
+      }
+    });
+
+    btnRew.addEventListener('click', () => {
+      video.currentTime = Math.max(0, video.currentTime - 5);
+    });
+
+    btnFwd.addEventListener('click', () => {
+      video.currentTime = Math.min(duration, video.currentTime + 5);
+    });
+
+    btnRestart.addEventListener('click', () => {
+      video.currentTime = 0;
+      video.play();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Forest Green, Cream & Dark Theme -->
+    <color name="dark_forest_bg">#0C1712</color>
+    <color name="dark_forest_surface">#14261D</color>
+    <color name="forest_green_card">#1A3327</color>
+    <color name="forest_green_primary">#2D6A4F</color>
+    <color name="forest_green_bright">#40916C</color>
+    <color name="forest_border">#254435</color>
+
+    <color name="cream_primary">#F5F0E6</color>
+    <color name="cream_secondary">#D5CCB9</color>
+    <color name="cream_muted">#9EA89D</color>
+    <color name="video_black">#050A07</color>
+</resources>

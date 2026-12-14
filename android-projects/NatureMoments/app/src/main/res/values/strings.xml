@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nature Moments</string>
+    <string name="hero_title">Nature Moments</string>
+    <string name="hero_subtitle">Cascading waterfalls, alpine rivers, and sunlit emerald forest streams</string>
+    <string name="video_heading">Emerald Cascade &amp; Valley River</string>
+    <string name="video_meta">1280×720 HD · Stereo Stream Ambience</string>
+    <string name="chapter_notes">Three seamless woodland scenes featuring a mossy forest waterfall, a mountain river valley, and a sunlit cedar stream. Tap the video surface to display native MediaController scrubbing controls.</string>
+    <string name="btn_play_pause_play">Play</string>
+    <string name="btn_play_pause_pause">Pause</string>
+    <string name="btn_restart">Restart</string>
+    <string name="btn_rewind">−5s</string>
+    <string name="btn_forward">+5s</string>
+    <string name="status_buffering">Preparing video…</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_playing">Playing</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_error">Unable to play video</string>
+    <string name="time_zero">00:00</string>
+</resources>

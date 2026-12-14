@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Melody Player</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: linear-gradient(135deg, #F8F5FF 0%, #F0E9FC 50%, #E4D9F8 100%);
+      color: #240A47;
+    }
+    .shell {
+      width: 100%;
+      max-width: 420px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .now-playing {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6E5A8A;
+    }
+    .status {
+      color: #3B146E;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #E3D8F5;
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 0 18px 40px -18px rgba(59, 20, 110, 0.22);
+    }
+    .cover-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #EDE7FA;
+      box-shadow: 0 6px 18px rgba(36, 10, 71, 0.12);
+    }
+    .cover-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .meta {
+      text-align: center;
+      margin-top: 22px;
+    }
+    .meta h1 {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: #240A47;
+    }
+    .meta .artist {
+      margin-top: 4px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #6D28D9;
+    }
+    .meta .album {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #6E5A8A;
+    }
+    .seek-wrap {
+      margin-top: 24px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #D8CEF0;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #3B146E;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 1px 5px rgba(36, 10, 71, 0.35);
+      cursor: pointer;
+    }
+    .times {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .times .cur { color: #3B146E; }
+    .times .tot { color: #6E5A8A; }
+    .controls {
+      margin-top: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+    }
+    .ctrl-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .ctrl-col span {
+      font-size: 11px;
+      color: #6E5A8A;
+    }
+    .ctrl-col.primary span {
+      font-size: 12px;
+      font-weight: 500;
+      color: #3B146E;
+    }
+    button {
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.95); }
+    button:disabled { cursor: not-allowed; opacity: 0.45; }
+    .btn-sec {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #EAE2F8;
+      border: 1px solid #E3D8F5;
+      color: #3B146E;
+    }
+    .btn-sec:hover:not(:disabled) { background: #DDD1F4; }
+    .btn-play {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6D28D9 0%, #240A47 100%);
+      color: #FFFFFF;
+      box-shadow: 0 10px 22px rgba(59, 20, 110, 0.35);
+    }
+    .btn-play:disabled { opacity: 0.65; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topbar">
+      <div class="now-playing">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="#6D28D9" aria-hidden="true">
+          <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+        </svg>
+        <span>Now Playing</span>
+      </div>
+      <span id="statusText" class="status">Ready to play</span>
+    </div>
+
+    <section class="card">
+      <div class="cover-wrap">
+        <img src="media/melody_album_cover.jpg" alt="Lavender Twilight album cover artwork" />
+      </div>
+
+      <div class="meta">
+        <h1>Lavender Twilight</h1>
+        <p class="artist">Melody Studio Ensemble</p>
+        <p class="album">Velvet Nocturnes · Instrumental</p>
+      </div>
+
+      <div class="seek-wrap">
+        <input id="seekBar" type="range" min="0" max="24" step="0.1" value="0" aria-label="Audio progress" />
+        <div class="times">
+          <span id="curTime" class="cur">00:00</span>
+          <span id="totTime" class="tot">00:24</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-col">
+          <button id="btnPause" class="btn-sec" type="button" aria-label="Pause audio" disabled>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+            </svg>
+          </button>
+          <span>Pause</span>
+        </div>
+
+        <div class="ctrl-col primary">
+          <button id="btnPlay" class="btn-play" type="button" aria-label="Play audio">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px" aria-hidden="true">
+              <path d="M8 5.14v14l11-7-11-7z"/>
+            </svg>
+          </button>
+          <span>Play</span>
+        </div>
+
+        <div class="ctrl-col">
+          <button id="btnStop" class="btn-sec" type="button" aria-label="Stop audio" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M6 6h12v12H6z"/>
+            </svg>
+          </button>
+          <span>Stop</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const audio = new Audio('media/melody_ambient.mp3');
+    audio.preload = 'metadata';
+
+    const seekBar = document.getElementById('seekBar');
+    const curTime = document.getElementById('curTime');
+    const totTime = document.getElementById('totTime');
+    const statusText = document.getElementById('statusText');
+    const btnPlay = document.getElementById('btnPlay');
+    const btnPause = document.getElementById('btnPause');
+    const btnStop = document.getElementById('btnStop');
+
+    let duration = 24;
+    let isPaused = false;
+
+    function fmt(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '00:00';
+      const s = Math.floor(sec);
+      return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    function paintSeek(val) {
+      const pct = duration > 0 ? Math.min(100, (val / duration) * 100) : 0;
+      seekBar.style.background = `linear-gradient(to right, #6D28D9 0%, #3B146E ${pct}%, #D8CEF0 ${pct}%, #D8CEF0 100%)`;
+    }
+
+    function syncButtons(playing, paused) {
+      btnPlay.disabled = playing;
+      btnPause.disabled = !playing;
+      btnStop.disabled = !(playing || paused);
+    }
+
+    audio.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        duration = audio.duration;
+        seekBar.max = duration;
+        totTime.textContent = fmt(duration);
+      }
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      seekBar.value = audio.currentTime;
+      curTime.textContent = fmt(audio.currentTime);
+      paintSeek(audio.currentTime);
+    });
+
+    audio.addEventListener('ended', () => {
+      isPaused = false;
+      audio.currentTime = 0;
+      seekBar.value = 0;
+      curTime.textContent = '00:00';
+      paintSeek(0);
+      statusText.textContent = 'Ready to play';
+      syncButtons(false, false);
+    });
+
+    btnPlay.addEventListener('click', () => {
+      audio.play();
+      isPaused = false;
+      statusText.textContent = 'Playing';
+      syncButtons(true, false);
+    });
+
+    btnPause.addEventListener('click', () => {
+      if (!audio.paused) {
+        audio.pause();
+        isPaused = true;
+        statusText.textContent = 'Paused';
+        syncButtons(false, true);
+      }
+    });
+
+    btnStop.addEventListener('click', () => {
+      audio.pause();
+      audio.currentTime = 0;
+      isPaused = false;
+      seekBar.value = 0;
+      curTime.textContent = '00:00';
+      paintSeek(0);
+      statusText.textContent = 'Stopped';
+      syncButtons(false, false);
+    });
+
+    seekBar.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      audio.currentTime = val;
+      curTime.textContent = fmt(val);
+      paintSeek(val);
+    });
+
+    paintSeek(0);
+  </script>
+</body>
+</html>

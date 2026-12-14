@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Soft Lavender, White & Dark Purple Palette -->
+    <color name="lavender_canvas">#F4F0FA</color>
+    <color name="lavender_surface">#EAE2F8</color>
+    <color name="lavender_tint">#DDD1F4</color>
+    <color name="lavender_track">#D8CEF0</color>
+    <color name="pure_white">#FFFFFF</color>
+
+    <color name="dark_purple_primary">#3B146E</color>
+    <color name="dark_purple_deep">#240A47</color>
+    <color name="purple_accent">#6D28D9</color>
+    <color name="purple_soft_accent">#8B5CF6</color>
+    <color name="purple_muted_text">#6E5A8A</color>
+    <color name="purple_border">#E3D8F5</color>
+</resources>
