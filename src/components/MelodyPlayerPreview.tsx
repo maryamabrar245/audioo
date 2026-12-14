@@ -1,7 +1,5 @@
-import { useRef, useState } from 'react';
-import { Music, Pause, Play, Square, Volume2 } from 'lucide-react';
-import melodyMp3Url from '../assets/media/melody_ambient.mp3';
-import albumCoverUrl from '../assets/media/melody_album_cover.jpg';
+import { useEffect, useRef, useState } from 'react';
+import { Music, Pause, Play, Square } from 'lucide-react';
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
@@ -16,29 +14,45 @@ export default function MelodyPlayerPreview() {
   const [status, setStatus] = useState<'Ready to play' | 'Playing' | 'Paused' | 'Stopped'>('Ready to play');
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(24);
-  const [volume, setVolume] = useState(1);
   const [imgError, setImgError] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const audio = new Audio('/media/melody_ambient.mp3');
+    audio.preload = 'metadata';
+    audioRef.current = audio;
+
+    const handleLoaded = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(audio.duration);
+      }
+    };
+    const handleTimeUpdate = () => {
+      setCurrentTime(audio.currentTime);
+    };
+    const handleEnded = () => {
+      setStatus('Ready to play');
+      setCurrentTime(0);
+      audio.currentTime = 0;
+    };
+
+    audio.addEventListener('loadedmetadata', handleLoaded);
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('ended', handleEnded);
+
+    return () => {
+      audio.pause();
+      audio.removeEventListener('loadedmetadata', handleLoaded);
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('ended', handleEnded);
+      audio.src = '';
+    };
+  }, []);
 
   const handlePlay = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    setAudioError(null);
-    audio.muted = false;
-    audio.volume = volume;
-    const playPromise = audio.play();
-    if (playPromise !== undefined) {
-      playPromise
-        .then(() => {
-          setStatus('Playing');
-        })
-        .catch(() => {
-          setStatus('Ready to play');
-          setAudioError('Audio playback was blocked. Tap Play again or check device volume.');
-        });
-    } else {
-      setStatus('Playing');
-    }
+    void audio.play();
+    setStatus('Playing');
   };
 
   const handlePause = () => {
@@ -64,46 +78,12 @@ export default function MelodyPlayerPreview() {
     setCurrentTime(value);
   };
 
-  const handleVolumeChange = (nextVolume: number) => {
-    setVolume(nextVolume);
-    if (audioRef.current) {
-      audioRef.current.volume = nextVolume;
-      audioRef.current.muted = nextVolume === 0;
-    }
-  };
-
   const isPlaying = status === 'Playing';
   const canStop = status === 'Playing' || status === 'Paused';
   const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
     <div className="w-full max-w-[420px]" aria-label="Melody Player">
-      <audio
-        ref={audioRef}
-        src={melodyMp3Url}
-        preload="auto"
-        onLoadedMetadata={(e) => {
-          const d = e.currentTarget.duration;
-          if (Number.isFinite(d) && d > 0) setDuration(d);
-        }}
-        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-        onPlay={() => setStatus('Playing')}
-        onPause={(e) => {
-          if (!e.currentTarget.ended && e.currentTarget.currentTime > 0) {
-            setStatus((prev) => (prev === 'Stopped' ? 'Stopped' : 'Paused'));
-          }
-        }}
-        onEnded={() => {
-          setStatus('Ready to play');
-          setCurrentTime(0);
-          if (audioRef.current) audioRef.current.currentTime = 0;
-        }}
-        onError={() => {
-          setAudioError('Unable to load audio file.');
-          setStatus('Ready to play');
-        }}
-      />
-
       {/* App Header Row */}
       <div className="mb-4 flex items-center justify-between px-1 text-xs">
         <div className="flex items-center gap-2 text-[#6E5A8A]">
@@ -119,7 +99,7 @@ export default function MelodyPlayerPreview() {
         <div className="relative aspect-square w-full overflow-hidden rounded-[20px] bg-gradient-to-br from-[#EDE7FA] via-[#DDD1F4] to-[#6D28D9]/20 shadow-sm">
           {!imgError ? (
             <img
-              src={albumCoverUrl}
+              src="/media/melody_album_cover.jpg"
               alt="Lavender Twilight album cover artwork"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
@@ -145,12 +125,6 @@ export default function MelodyPlayerPreview() {
             Velvet Nocturnes · Instrumental
           </p>
         </div>
-
-        {audioError && (
-          <p role="alert" className="mt-3 text-center text-xs font-medium text-red-600">
-            {audioError}
-          </p>
-        )}
 
         {/* SeekBar & Duration */}
         <div className="mt-6">
@@ -213,27 +187,6 @@ export default function MelodyPlayerPreview() {
             </button>
             <span className="mt-1.5 text-[11px] text-[#6E5A8A]">Stop</span>
           </div>
-        </div>
-
-        {/* Volume Slider */}
-        <div className="mt-6 flex items-center gap-3 border-t border-[#F0E9FC] pt-4">
-          <Volume2 className="h-4 w-4 shrink-0 text-[#6E5A8A]" aria-hidden="true" />
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={volume}
-            onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-            aria-label="Volume"
-            className="lavender-slider w-full"
-            style={{
-              background: `linear-gradient(to right, #6D28D9 0%, #3B146E ${volume * 100}%, #D8CEF0 ${volume * 100}%, #D8CEF0 100%)`,
-            }}
-          />
-          <span className="w-8 text-right font-mono text-[11px] text-[#6E5A8A] tabular-nums">
-            {Math.round(volume * 100)}%
-          </span>
         </div>
       </div>
     </div>
